@@ -1,11 +1,15 @@
 [project]
-name = "agent-template"
+name = "purple-agent-sentiment-analysis"
 version = "0.1.0"
-description = "A template for A2A agents"
+description = "An AI agent that will scan the internet and analyze the sentiment of a product or topic"
 readme = "README.md"
 requires-python = ">=3.13"
 dependencies = [
     "a2a-sdk[http-server]>=0.3.20",
+    "groq>=1.0.0",
+    "pydantic>=2.12.5",
+    "python-dotenv>=1.2.1",
+    "tavily-python>=0.7.19",
     "uvicorn>=0.38.0",
 ]
 

@@ -1,32 +1,59 @@
 from a2a.server.tasks import TaskUpdater
 from a2a.types import Message, TaskState, Part, TextPart
 from a2a.utils import get_message_text, new_agent_text_message
-
 from messenger import Messenger
+
+# Import your existing sentiment agent
+from purple_agent import SentimentAgent
 
 
 class Agent:
     def __init__(self):
         self.messenger = Messenger()
-        # Initialize other state here
+        self.sentiment_agent = SentimentAgent()  # Your existing agent
 
     async def run(self, message: Message, updater: TaskUpdater) -> None:
-        """Implement your agent logic here.
+        """Run sentiment analysis on the given topic."""
 
-        Args:
-            message: The incoming message
-            updater: Report progress (update_status) and results (add_artifact)
-
-        Use self.messenger.talk_to_agent(message, url) to call other agents.
-        """
+        # Extract topic from message
         input_text = get_message_text(message)
+        topic = self._extract_topic(input_text)
 
-        # Replace this example code with your agent logic
-
+        # Update status: starting
         await updater.update_status(
-            TaskState.working, new_agent_text_message("Thinking...")
+            TaskState.working,
+            new_agent_text_message(f"Analyzing sentiment for: {topic}"),
         )
-        await updater.add_artifact(
-            parts=[Part(root=TextPart(text=input_text))],
-            name="Echo",
-        )
+
+        try:
+            # Run your sentiment analysis
+            report = self.sentiment_agent.analyze_topic(topic)
+
+            # Format results as JSON
+            result = {
+                "topic": report.topic,
+                "sentiment": report.overall_sentiment,
+                "confidence": report.confidence,
+                "sources_analyzed": report.sources_analyzed,
+                "summary": report.summary,
+            }
+
+            # Return results
+            import json
+
+            await updater.add_artifact(
+                parts=[Part(root=TextPart(text=json.dumps(result, indent=2)))],
+                name="sentiment_analysis_result",
+            )
+
+        except Exception as e:
+            # Handle errors
+            await updater.update_status(
+                TaskState.failed, new_agent_text_message(f"Error: {str(e)}")
+            )
+
+    def _extract_topic(self, text: str) -> str:
+        """Extract topic from task text."""
+        if ":" in text:
+            return text.split(":", 1)[1].strip()
+        return text.strip()
