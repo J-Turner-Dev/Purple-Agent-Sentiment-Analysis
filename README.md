@@ -1,35 +1,94 @@
-# A2A Agent Template
+# Purple Agent: Sentiment Analysis
 
-A minimal template for building [A2A (Agent-to-Agent)](https://a2a-protocol.org/latest/) agents.
+An AI agent that analyzes public sentiment about any topic by searching the web and aggregating results from multiple sources.
 
-## Project Structure
+## How It Works
+
+### 1. Search Query Generation
+
+- Receives a topic (e.g., "iPhone 16")
+- Uses Groq LLM to generate 3 diverse search queries:
+  - General reviews/opinions
+  - Positive feedback
+  - Criticisms/concerns
+
+### 2. Web Search
+
+- Executes searches using Tavily API
+- Retrieves up to 5 high-quality web sources
+- Deduplicates results by URL
+
+### 3. Sentiment Analysis
+
+- Analyzes each source using Groq LLM
+- Classifies sentiment as: positive, negative, neutral, or mixed
+- Extracts confidence score and supporting quote
+- Uses retry logic for reliability
+
+### 4. Aggregation
+
+- Applies weighted consensus algorithm
+- Detects controversial topics (divided opinions)
+- Calculates sentiment distribution
+
+### 5. Report Generation
+
+- Creates comprehensive sentiment report
+- Includes overall sentiment, confidence, and breakdown
+- Generates natural language summary
+
+## Technology Stack
+
+- **LLM**: Groq API (llama-3.3-70b-versatile) - FREE tier
+- **Search**: Tavily API - FREE tier (1000 searches/month)
+- **Protocol**: A2A (Agent-to-Agent) for interoperability
+- **Language**: Python 3.13+
+
+## Input/Output
+
+**Input:**
 
 ```
-src/
-├─ server.py      # Server setup and agent card configuration
-├─ executor.py    # A2A request handling
-├─ agent.py       # Your agent implementation goes here
-└─ messenger.py   # A2A messaging utilities
-tests/
-└─ test_agent.py  # Agent tests
-Dockerfile        # Docker configuration
-pyproject.toml    # Python dependencies
-.github/
-└─ workflows/
-   └─ test-and-publish.yml # CI workflow
+Analyze sentiment for: iPhone 16
 ```
 
-## Getting Started
+**Output:**
 
-1. **Create your repository** - Click "Use this template" to create your own repository from this template
+```json
+{
+  "sentiment": "positive",
+  "confidence": 0.85,
+  "sources_analyzed": 5,
+  "topic": "iPhone 16",
+  "summary": "Public sentiment about iPhone 16 is predominantly positive...",
+  "breakdown": {
+    "positive": 4,
+    "negative": 0,
+    "neutral": 1,
+    "mixed": 0
+  }
+}
+```
 
-2. **Implement your agent** - Add your agent logic to [`src/agent.py`](src/agent.py)
+## Features
 
-3. **Configure your agent card** - Fill in your agent's metadata (name, skills, description) in [`src/server.py`](src/server.py)
+- **Robust Error Handling**: Retry logic, fallback mechanisms
+- **Controversy Detection**: Identifies polarizing topics
+- **Caching**: Reduces redundant API calls
+- **Source Quality**: Prioritizes authoritative sources
+- **A2A Compatible**: Works with AgentBeats platform
 
-4. **Write your tests** - Add custom tests for your agent in [`tests/test_agent.py`](tests/test_agent.py)
+## API Keys Required
 
-For a concrete example of implementing an agent using this template, see this [draft PR](https://github.com/RDI-Foundation/agent-template/pull/8).
+```env
+GROQ_API_KEY=your_groq_api_key
+TAVILY_API_KEY=your_tavily_api_key
+```
+
+Get free keys:
+
+- Groq: https://console.groq.com
+- Tavily: https://tavily.com
 
 ## Running Locally
 
@@ -37,51 +96,74 @@ For a concrete example of implementing an agent using this template, see this [d
 # Install dependencies
 uv sync
 
-# Run the server
-uv run src/server.py
+# Set API keys
+cp .env.example .env
+# Edit .env with your keys
+
+# Run server
+uv run python server.py --host 127.0.0.1 --port 8000
 ```
 
-## Running with Docker
+## Docker
 
 ```bash
-# Build the image
-docker build -t my-agent .
-
-# Run the container
-docker run -p 9009:9009 my-agent
+docker build --platform linux/amd64 -t purple-sentiment:v1 .
+docker run -p 8000:8000 -e GROQ_API_KEY=xxx -e TAVILY_API_KEY=xxx purple-sentiment:v1
 ```
 
 ## Testing
 
-Run A2A conformance tests against your agent.
-
 ```bash
-# Install test dependencies
-uv sync --extra test
+# Run tests
+uv run pytest test_agent.py --agent-url http://localhost:8000
 
-# Start your agent (uv or docker; see above)
-
-# Run tests against your running agent URL
-uv run pytest --agent-url http://localhost:9009
+# Test with custom topic
+curl -X POST http://localhost:8000/v1/messages \
+  -H "Content-Type: application/json" \
+  -d '{"role":"user","parts":[{"kind":"text","text":"Analyze sentiment for: electric vehicles"}]}'
 ```
 
-## Publishing
+## Limitations
 
-The repository includes a GitHub Actions workflow that automatically builds, tests, and publishes a Docker image of your agent to GitHub Container Registry.
+- Free API tier limits: ~100 topics/day
+- Groq rate limits: may need to add delays for high volume
+- English language sources only
+- Recent topics perform better (more online coverage)
 
-If your agent needs API keys or other secrets, add them in Settings → Secrets and variables → Actions → Repository secrets. They'll be available as environment variables during CI tests.
+## Architecture
 
-- **Push to `main`** → publishes `latest` tag:
 ```
-ghcr.io/<your-username>/<your-repo-name>:latest
+User → A2A Server → Agent.run()
+                      ↓
+                SentimentAgent.analyze_topic()
+                      ↓
+        ┌─────────────┴─────────────┐
+        ↓                           ↓
+  Query Generation              Web Search
+  (Groq LLM)                    (Tavily)
+        ↓                           ↓
+        └─────────────┬─────────────┘
+                      ↓
+            Sentiment Analysis
+            (Groq LLM per source)
+                      ↓
+              Aggregation
+              (Weighted consensus)
+                      ↓
+            Report Generation
+                      ↓
+            A2A Response (JSON)
 ```
 
-- **Create a git tag** (e.g. `git tag v1.0.0 && git push origin v1.0.0`) → publishes version tags:
-```
-ghcr.io/<your-username>/<your-repo-name>:1.0.0
-ghcr.io/<your-username>/<your-repo-name>:1
-```
+## Cost
 
-Once the workflow completes, find your Docker image in the Packages section (right sidebar of your repository). Configure the package visibility in package settings.
+**100% FREE** when using:
 
-> **Note:** Organization repositories may need package write permissions enabled manually (Settings → Actions → General). Version tags must follow [semantic versioning](https://semver.org/) (e.g., `v1.0.0`).
+- Groq free tier: 14,400 requests/day
+- Tavily free tier: 1,000 searches/month
+
+Typical cost per topic analysis: **$0.00**
+
+---
+
+Built for AgentBeats competition - evaluating AI sentiment analysis capabilities.

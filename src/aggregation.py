@@ -68,7 +68,7 @@ class SentimentAggregator:
 
     @staticmethod
     def consensus_based(
-        results: List[SentimentResult], threshold: float = 0.7
+        results: List[SentimentResult], threshold: float = 0.6
     ) -> Tuple[str, float]:
         """
         Requires strong consensus, otherwise returns "mixed"
