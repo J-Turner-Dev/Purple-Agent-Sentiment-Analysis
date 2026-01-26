@@ -79,7 +79,7 @@ class SentimentAgent:
 
     def __init__(
         self,
-        model_name: str = "llama-3.3-70b-versatile",
+        model_name: str = "groq/compound",
         max_searches: int = 5,
         cache_enabled: bool = True,
     ):
